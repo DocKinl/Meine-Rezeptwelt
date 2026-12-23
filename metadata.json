@@ -1,0 +1,6 @@
+{
+  "name": "Dominic's Rezeptwelt",
+  "description": "Mobile-freundliche Küchen-App mit Rezeptsammlung, Portionsrechner, Schritt-für-Schritt-Kochmodus und Hintergrund-Timern.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
