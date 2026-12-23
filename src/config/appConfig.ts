@@ -1,5 +1,5 @@
 /**
- * Zentrale Konfiguration für Dominic's Rezeptwelt.
+ * Zentrale Konfiguration für Meine Rezeptwelt.
  * Alle wichtigen Flags und Konstanten befinden sich gebündelt an dieser Stelle.
  */
 

@@ -826,7 +826,7 @@ export default function App() {
                 }}
                 className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-[#1F1B16] whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Dominic's Rezeptwelt
+                Meine Rezeptwelt
               </button>
             </div>
 
@@ -1128,7 +1128,7 @@ export default function App() {
       {view.name !== 'cook' && (
         <footer className="mt-auto border-t border-[#E2DDD3] bg-[#FAF8F5]">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex items-center justify-between gap-4 text-xs text-[#6B6257]">
-            <span>Dominic's Rezeptwelt</span>
+            <span>Meine Rezeptwelt</span>
 
             {isCreatorMode ? (
               <div className="flex items-center gap-2">
