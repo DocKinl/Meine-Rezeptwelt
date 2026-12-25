@@ -35,6 +35,13 @@ export const STARTER_RECIPES: Recipe[] = [
     servingsLabel: 'Stück',
     prepMode: 'Von Hand',
     keywords: ['Brot', 'Brötchen', 'Backstahl', 'Von Hand', 'Kalte Gare'],
+    equipment: [
+      'Große Schüssel (mit Abdeckung)',
+      'Backstahl',
+      'Backpapier',
+      'Untere Schale oder Sprühflasche (für Dampf)',
+      'Kuchengitter / Rost',
+    ],
     adaptiveConfig: {
       supportsYeastSwitch: true,
       dryYeastRatio: 1 / 3,
@@ -194,6 +201,7 @@ export const STARTER_RECIPES: Recipe[] = [
     servingsLabel: 'Teiglinge',
     prepMode: 'Von Hand',
     keywords: ['Pizza', 'Backstein', 'Von Hand', 'Hefeteig'],
+    equipment: ['Große Schüssel (mit Abdeckung)', 'Backstein'],
     adaptiveConfig: {
       supportsYeastSwitch: true,
       dryYeastRatio: 1 / 3,
@@ -289,6 +297,7 @@ export const STARTER_RECIPES: Recipe[] = [
     servingsLabel: 'Pizzen',
     prepMode: 'Von Hand',
     keywords: ['Pizza', 'Soße', 'Tomate', 'Von Hand', 'Schnell'],
+    equipment: ['Schüssel (mit Abdeckung)', 'Gabel'],
     ingredients: [
       { name: 'San-Marzano-Tomaten (geschält, Dose)', amount: 400, unit: 'g' },
       { name: 'Olivenöl extra', amount: 15, unit: 'ml' },
@@ -330,6 +339,14 @@ export const STARTER_RECIPES: Recipe[] = [
     servingsLabel: 'Plätzchen',
     prepMode: 'Von Hand',
     keywords: ['Plätzchen', 'Weihnachten', 'Backen', 'Mürbeteig', 'Verzierung'],
+    equipment: [
+      'Frischhaltefolie oder Dose',
+      'Nudelholz',
+      'Ausstechformen',
+      'Backbleche & Backpapier',
+      'Kuchengitter',
+      'Blechdosen',
+    ],
     adaptiveConfig: {
       supportsYeastSwitch: false,
       schedulePresets: [],

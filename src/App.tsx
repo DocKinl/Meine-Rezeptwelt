@@ -45,6 +45,8 @@ const COMMENTS_STORAGE_KEY = 'dominics_rezeptwelt_comments_v1';
 const STATS_STORAGE_KEY = 'dominics_rezeptwelt_stats_v1';
 const CREATOR_SESSION_KEY = 'dominics_rezeptwelt_creator_session_v1';
 const ADAPTIVE_SESSION_KEY = 'dominics_rezeptwelt_adaptive_session_v1';
+const ADAPTIVE_STORAGE_KEY = 'dominics_rezeptwelt_adaptive_v1';
+const PERSONAL_EDITS_STORAGE_KEY = 'dominics_rezeptwelt_personal_edits_v1';
 
 const OLD_CIABATTA_STEP4_TEXT =
   '30–60 Min bei Raumtemperatur anspringen lassen, dann abgedeckt im Kühlschrank reifen lassen.';
@@ -69,6 +71,11 @@ function migrateStarterRecipe(recipe: Recipe, starter: Recipe): Recipe {
   // Backfill keywords if missing on starter recipe
   if (updated.keywords === undefined && starter.keywords) {
     updated = { ...updated, keywords: [...starter.keywords] };
+  }
+
+  // Backfill equipment if missing on starter recipe
+  if (updated.equipment === undefined && starter.equipment) {
+    updated = { ...updated, equipment: [...starter.equipment] };
   }
 
   // Backfill adaptiveConfig if missing on starter recipe
@@ -223,7 +230,19 @@ function loadCreatorModeSession(): boolean {
 
 function loadAdaptiveSelections(): Record<string, AdaptiveSelection> {
   try {
-    const raw = sessionStorage.getItem(ADAPTIVE_SESSION_KEY);
+    const raw =
+      localStorage.getItem(ADAPTIVE_STORAGE_KEY) ?? sessionStorage.getItem(ADAPTIVE_SESSION_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function loadPersonalEdits(): Record<string, Recipe> {
+  try {
+    const raw = localStorage.getItem(PERSONAL_EDITS_STORAGE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === 'object' ? parsed : {};
@@ -253,6 +272,9 @@ export default function App() {
   const [adaptiveByRecipe, setAdaptiveByRecipe] = useState<Record<string, AdaptiveSelection>>(() =>
     loadAdaptiveSelections(),
   );
+  const [personalEditsByRecipe, setPersonalEditsByRecipe] = useState<Record<string, Recipe>>(() =>
+    loadPersonalEdits(),
+  );
 
   // Creator Mode (PIN-protected, stored solely for the current browser session)
   const [isCreatorMode, setIsCreatorMode] = useState<boolean>(() => loadCreatorModeSession());
@@ -263,6 +285,7 @@ export default function App() {
   // Modals / Drawers
   const [ingredientsOpen, setIngredientsOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
+  const [editorMode, setEditorMode] = useState<'creator' | 'personal'>('creator');
   const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null);
   const [jsonModal, setJsonModal] = useState<{ open: boolean; tab: 'import' | 'export' }>({
     open: false,
@@ -348,11 +371,19 @@ export default function App() {
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(ADAPTIVE_SESSION_KEY, JSON.stringify(adaptiveByRecipe));
+      localStorage.setItem(ADAPTIVE_STORAGE_KEY, JSON.stringify(adaptiveByRecipe));
     } catch {
       // Ignore storage errors
     }
   }, [adaptiveByRecipe]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PERSONAL_EDITS_STORAGE_KEY, JSON.stringify(personalEditsByRecipe));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [personalEditsByRecipe]);
 
   const {
     timers,
@@ -365,14 +396,20 @@ export default function App() {
     syncWithRecipes,
   } = useTimers();
 
-  // Compute effective (session-adapted) versions without modifying original recipes in localStorage
+  // Layer 1: Personal edits override the displayed base without altering original recipes
+  const baseWithPersonalEdits = useMemo(
+    () => recipes.map((r) => personalEditsByRecipe[r.id] ?? r),
+    [recipes, personalEditsByRecipe],
+  );
+
+  // Layer 2: Dynamic assistant adaptation (yeast/schedule) on top of the base recipe
   const effectiveRecipes = useMemo(
     () =>
-      recipes.map((r) => {
+      baseWithPersonalEdits.map((r) => {
         const sel = adaptiveByRecipe[r.id];
-        return sel ? applyAdaptiveSelection(r, sel).recipe : r;
+        return sel && hasAdaptiveSupport(r) ? applyAdaptiveSelection(r, sel).recipe : r;
       }),
-    [recipes, adaptiveByRecipe],
+    [baseWithPersonalEdits, adaptiveByRecipe],
   );
 
   useEffect(() => {
@@ -384,17 +421,25 @@ export default function App() {
     return recipes.find((r) => r.id === view.recipeId) || null;
   }, [recipes, view]);
 
-  const activeAdaptive = useMemo(() => {
+  const activePersonalBase = useMemo(() => {
     if (!activeRecipe) return null;
-    const selection = adaptiveByRecipe[activeRecipe.id] ?? getDefaultSelection(activeRecipe);
+    return personalEditsByRecipe[activeRecipe.id] ?? activeRecipe;
+  }, [activeRecipe, personalEditsByRecipe]);
+
+  const activeHasPersonalEdit = Boolean(activeRecipe && personalEditsByRecipe[activeRecipe.id]);
+
+  const activeAdaptive = useMemo(() => {
+    if (!activePersonalBase) return null;
+    const selection =
+      adaptiveByRecipe[activePersonalBase.id] ?? getDefaultSelection(activePersonalBase);
     return {
       selection,
-      hasAssistant: hasAdaptiveSupport(activeRecipe),
-      ...applyAdaptiveSelection(activeRecipe, selection),
+      hasAssistant: hasAdaptiveSupport(activePersonalBase),
+      ...applyAdaptiveSelection(activePersonalBase, selection),
     };
-  }, [activeRecipe, adaptiveByRecipe]);
+  }, [activePersonalBase, adaptiveByRecipe]);
 
-  const effectiveActiveRecipe = activeAdaptive?.recipe ?? activeRecipe;
+  const effectiveActiveRecipe = activeAdaptive?.recipe ?? activePersonalBase;
 
   useEffect(() => {
     if (view.name !== 'list' && !activeRecipe) {
@@ -413,10 +458,10 @@ export default function App() {
     [recipes, statsByRecipe],
   );
 
-  // Collect all unique keywords across all recipes for the drawer filter
+  // Collect all unique keywords across all effective recipes for the drawer filter
   const allKeywords = useMemo(() => {
     const map = new Map<string, string>();
-    recipes.forEach((r) => {
+    effectiveRecipes.forEach((r) => {
       (r.keywords ?? []).forEach((kw) => {
         const trimmed = kw.trim();
         if (!trimmed) return;
@@ -427,7 +472,7 @@ export default function App() {
       });
     });
     return Array.from(map.values()).sort((a, b) => a.localeCompare(b, 'de'));
-  }, [recipes]);
+  }, [effectiveRecipes]);
 
   useEffect(() => {
     const validLower = new Set(allKeywords.map((k) => k.toLowerCase()));
@@ -460,7 +505,7 @@ export default function App() {
     const q = searchQuery.trim().toLowerCase();
     const selectedLower = selectedKeywords.map((k) => k.toLowerCase());
 
-    return recipes.filter((r) => {
+    return effectiveRecipes.filter((r) => {
       // Scope filter (All vs Favorites)
       if (listScope === 'favorites' && !statsByRecipe[r.id]?.likedByMe) {
         return false;
@@ -484,7 +529,7 @@ export default function App() {
         r.ingredients.some((ing) => ing.name.toLowerCase().includes(q))
       );
     });
-  }, [recipes, searchQuery, selectedKeywords, listScope, statsByRecipe]);
+  }, [effectiveRecipes, searchQuery, selectedKeywords, listScope, statsByRecipe]);
 
   // Open recipe detail and increment view count once per opening
   const handleOpenRecipe = (recipeId: string) => {
@@ -617,8 +662,10 @@ export default function App() {
 
   const handleLockCreatorMode = () => {
     setIsCreatorMode(false);
-    setEditorOpen(false);
-    setEditingRecipe(null);
+    if (editorMode === 'creator') {
+      setEditorOpen(false);
+      setEditingRecipe(null);
+    }
     setJsonModal((prev) => ({ ...prev, open: false }));
     showToast('Ersteller-Modus gesperrt');
   };
@@ -758,8 +805,104 @@ export default function App() {
     showToast(`„${saved.title}“ gespeichert`);
   };
 
+  const handleSavePersonalEdit = (originalRecipe: Recipe, saved: Recipe) => {
+    const prevEffective =
+      effectiveRecipes.find((r) => r.id === originalRecipe.id) ?? originalRecipe;
+    const nextById = new Map(saved.steps.map((s) => [s.id, s]));
+
+    let cleared = 0;
+    timers
+      .filter((t) => t.recipeId === originalRecipe.id)
+      .forEach((t) => {
+        const prevStep = prevEffective.steps.find((s) => s.id === t.stepId);
+        const nextStep = nextById.get(t.stepId);
+        if (
+          !nextStep ||
+          !nextStep.timerSec ||
+          (prevStep && prevStep.timerSec !== nextStep.timerSec)
+        ) {
+          resetTimer(makeTimerKey(originalRecipe.id, t.stepId));
+          cleared++;
+        }
+      });
+
+    const override: Recipe = {
+      ...saved,
+      id: originalRecipe.id,
+      adaptiveConfig: originalRecipe.adaptiveConfig,
+    };
+    setPersonalEditsByRecipe((prev) => ({
+      ...prev,
+      [originalRecipe.id]: override,
+    }));
+    setEditorOpen(false);
+    setEditingRecipe(null);
+    showToast(
+      cleared > 0
+        ? 'Eigene Anpassung gespeichert · alter Timer zurückgesetzt'
+        : 'Eigene Anpassung gespeichert',
+    );
+  };
+
+  const handleRestoreOriginalRecipe = (originalRecipe: Recipe) => {
+    const prevEffective =
+      effectiveRecipes.find((r) => r.id === originalRecipe.id) ?? originalRecipe;
+    const nextById = new Map(originalRecipe.steps.map((s) => [s.id, s]));
+
+    let cleared = 0;
+    timers
+      .filter((t) => t.recipeId === originalRecipe.id)
+      .forEach((t) => {
+        const prevStep = prevEffective.steps.find((s) => s.id === t.stepId);
+        const nextStep = nextById.get(t.stepId);
+        if (
+          !nextStep ||
+          !nextStep.timerSec ||
+          (prevStep && prevStep.timerSec !== nextStep.timerSec)
+        ) {
+          resetTimer(makeTimerKey(originalRecipe.id, t.stepId));
+          cleared++;
+        }
+      });
+
+    setPersonalEditsByRecipe((prev) => {
+      const next = { ...prev };
+      delete next[originalRecipe.id];
+      return next;
+    });
+    setAdaptiveByRecipe((prev) => {
+      const next = { ...prev };
+      delete next[originalRecipe.id];
+      return next;
+    });
+
+    if (view.name === 'cook' && view.recipeId === originalRecipe.id) {
+      setView({
+        name: 'cook',
+        recipeId: originalRecipe.id,
+        stepIndex: Math.max(0, Math.min(view.stepIndex, originalRecipe.steps.length - 1)),
+      });
+    }
+
+    showToast(
+      cleared > 0
+        ? 'Original-Rezept wiederhergestellt · alter Timer zurückgesetzt'
+        : 'Original-Rezept wiederhergestellt',
+    );
+  };
+
   const handleDeleteRecipe = (recipe: Recipe) => {
     setRecipes((prev) => prev.filter((r) => r.id !== recipe.id));
+    setPersonalEditsByRecipe((prev) => {
+      const next = { ...prev };
+      delete next[recipe.id];
+      return next;
+    });
+    setAdaptiveByRecipe((prev) => {
+      const next = { ...prev };
+      delete next[recipe.id];
+      return next;
+    });
     setView({ name: 'list' });
     showToast(`„${recipe.title}“ gelöscht`);
   };
@@ -767,6 +910,8 @@ export default function App() {
   const handleImportRecipes = (incoming: Recipe[], mode: 'merge' | 'replace') => {
     if (mode === 'replace') {
       setRecipes(incoming);
+      setPersonalEditsByRecipe({});
+      setAdaptiveByRecipe({});
       setView({ name: 'list' });
       showToast(`${incoming.length} Rezept${incoming.length === 1 ? '' : 'e'} geladen`);
       return;
@@ -782,6 +927,8 @@ export default function App() {
 
   const handleResetDefaults = () => {
     setRecipes(STARTER_RECIPES);
+    setPersonalEditsByRecipe({});
+    setAdaptiveByRecipe({});
     setCompletedRepeats({});
     setView({ name: 'list' });
     showToast('Start-Rezepte wiederhergestellt');
@@ -999,16 +1146,24 @@ export default function App() {
           {/* Recipe Grid */}
           {filteredRecipes.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {filteredRecipes.map((recipe) => (
-                <RecipeCard
-                  key={recipe.id}
-                  recipe={recipe}
-                  stats={getStats(recipe.id)}
-                  activeTimers={timers.filter((t) => t.recipeId === recipe.id)}
-                  onOpen={() => handleOpenRecipe(recipe.id)}
-                  onToggleLike={() => handleToggleLike(recipe.id)}
-                />
-              ))}
+              {filteredRecipes.map((recipe) => {
+                const orig = recipes.find((r) => r.id === recipe.id);
+                const hasEdit = Boolean(personalEditsByRecipe[recipe.id]);
+                const hasAdapt =
+                  Boolean(adaptiveByRecipe[recipe.id]) &&
+                  Boolean(orig && applyAdaptiveSelection(personalEditsByRecipe[recipe.id] ?? orig, adaptiveByRecipe[recipe.id]).isAdapted);
+                return (
+                  <RecipeCard
+                    key={recipe.id}
+                    recipe={recipe}
+                    stats={getStats(recipe.id)}
+                    activeTimers={timers.filter((t) => t.recipeId === recipe.id)}
+                    isCustomized={hasEdit || hasAdapt}
+                    onOpen={() => handleOpenRecipe(recipe.id)}
+                    onToggleLike={() => handleToggleLike(recipe.id)}
+                  />
+                );
+              })}
             </div>
           ) : (
             <div className="bg-white rounded-3xl border border-[#E2DDD3] p-12 text-center">
@@ -1055,44 +1210,56 @@ export default function App() {
         </main>
       )}
 
-      {view.name === 'detail' && activeRecipe && effectiveActiveRecipe && activeAdaptive && (
-        <main className="flex-1">
-          <RecipeDetail
-            recipe={effectiveActiveRecipe}
-            servings={getServings(activeRecipe)}
-            onChangeServings={(next) => setServings(activeRecipe.id, next)}
-            checkedIngredients={getCheckedSet(activeRecipe.id)}
-            onToggleIngredient={(idx) => toggleIngredient(activeRecipe.id, idx)}
-            onBack={() => setView({ name: 'list' })}
-            onStartCookMode={(stepIdx) => {
-              setView({ name: 'cook', recipeId: activeRecipe.id, stepIndex: stepIdx });
-              window.scrollTo({ top: 0 });
-            }}
-            isCreatorMode={isCreatorMode}
-            onEdit={() => {
-              setEditingRecipe(activeRecipe);
-              setEditorOpen(true);
-            }}
-            onDelete={() => handleDeleteRecipe(activeRecipe)}
-            comments={commentsByRecipe[activeRecipe.id] ?? []}
-            onAddComment={(text) => handleAddComment(activeRecipe.id, text)}
-            onUpdateComment={(commentId, text) =>
-              handleUpdateComment(activeRecipe.id, commentId, text)
-            }
-            onDeleteComment={(commentId) => handleDeleteComment(activeRecipe.id, commentId)}
-            stats={getStats(activeRecipe.id)}
-            onToggleLike={() => handleToggleLike(activeRecipe.id)}
-            onRate={(stars) => handleRateRecipe(activeRecipe.id, stars)}
-            getTimerForStep={getTimerForStep}
-            getRemainingMs={getRemainingMs}
-            hasAssistant={activeAdaptive.hasAssistant}
-            isAdapted={activeAdaptive.isAdapted}
-            adaptiveSummary={activeAdaptive.summaryLabel}
-            onOpenAssistant={() => setAssistantOpen(true)}
-            onResetAdaptive={() => handleResetAdaptive(activeRecipe)}
-          />
-        </main>
-      )}
+      {view.name === 'detail' &&
+        activeRecipe &&
+        activePersonalBase &&
+        effectiveActiveRecipe &&
+        activeAdaptive && (
+          <main className="flex-1">
+            <RecipeDetail
+              recipe={effectiveActiveRecipe}
+              servings={getServings(activeRecipe)}
+              onChangeServings={(next) => setServings(activeRecipe.id, next)}
+              checkedIngredients={getCheckedSet(activeRecipe.id)}
+              onToggleIngredient={(idx) => toggleIngredient(activeRecipe.id, idx)}
+              onBack={() => setView({ name: 'list' })}
+              onStartCookMode={(stepIdx) => {
+                setView({ name: 'cook', recipeId: activeRecipe.id, stepIndex: stepIdx });
+                window.scrollTo({ top: 0 });
+              }}
+              isCreatorMode={isCreatorMode}
+              onEdit={() => {
+                setEditorMode('creator');
+                setEditingRecipe(activeRecipe);
+                setEditorOpen(true);
+              }}
+              onDelete={() => handleDeleteRecipe(activeRecipe)}
+              comments={commentsByRecipe[activeRecipe.id] ?? []}
+              onAddComment={(text) => handleAddComment(activeRecipe.id, text)}
+              onUpdateComment={(commentId, text) =>
+                handleUpdateComment(activeRecipe.id, commentId, text)
+              }
+              onDeleteComment={(commentId) => handleDeleteComment(activeRecipe.id, commentId)}
+              stats={getStats(activeRecipe.id)}
+              onToggleLike={() => handleToggleLike(activeRecipe.id)}
+              onRate={(stars) => handleRateRecipe(activeRecipe.id, stars)}
+              getTimerForStep={getTimerForStep}
+              getRemainingMs={getRemainingMs}
+              hasAssistant={activeAdaptive.hasAssistant}
+              isAdapted={activeAdaptive.isAdapted}
+              adaptiveSummary={activeAdaptive.summaryLabel}
+              onOpenAssistant={() => setAssistantOpen(true)}
+              onResetAdaptive={() => handleResetAdaptive(activePersonalBase)}
+              hasPersonalEdit={activeHasPersonalEdit}
+              onEditPersonal={() => {
+                setEditorMode('personal');
+                setEditingRecipe(activePersonalBase);
+                setEditorOpen(true);
+              }}
+              onRestoreOriginal={() => handleRestoreOriginalRecipe(activeRecipe)}
+            />
+          </main>
+        )}
 
       {view.name === 'cook' && activeRecipe && effectiveActiveRecipe && activeAdaptive && (
         <CookMode
@@ -1120,7 +1287,9 @@ export default function App() {
           isAdapted={activeAdaptive.isAdapted}
           adaptiveSummary={activeAdaptive.summaryLabel}
           onOpenAssistant={() => setAssistantOpen(true)}
-          onResetAdaptive={() => handleResetAdaptive(activeRecipe)}
+          onResetAdaptive={() =>
+            handleResetAdaptive(activePersonalBase ?? activeRecipe)
+          }
         />
       )}
 
@@ -1197,17 +1366,17 @@ export default function App() {
       )}
 
       {/* Dynamic Recipe Assistant Modal */}
-      {activeRecipe && activeAdaptive && activeAdaptive.hasAssistant && (
+      {activeRecipe && activePersonalBase && activeAdaptive && activeAdaptive.hasAssistant && (
         <RecipeAssistantModal
           open={assistantOpen}
-          recipe={activeRecipe}
+          recipe={activePersonalBase}
           servings={getServings(activeRecipe)}
           currentSelection={activeAdaptive.selection}
           onClose={() => setAssistantOpen(false)}
-          onApply={(nextSel) => handleApplyAdaptive(activeRecipe, nextSel)}
-          onReset={() => handleResetAdaptive(activeRecipe)}
+          onApply={(nextSel) => handleApplyAdaptive(activePersonalBase, nextSel)}
+          onReset={() => handleResetAdaptive(activePersonalBase)}
           onSaveAsVariant={(adapted, label) =>
-            handleSaveAdaptiveVariant(activeRecipe, adapted, label)
+            handleSaveAdaptiveVariant(activePersonalBase, adapted, label)
           }
         />
       )}
@@ -1221,17 +1390,24 @@ export default function App() {
         onLock={handleLockCreatorMode}
       />
 
-      {/* Recipe Editor Modal (only reachable in Creator Mode) */}
-      {isCreatorMode && (
+      {/* Recipe Editor Modal (creator mode for base/new recipes, personal mode for local overrides) */}
+      {(editorMode === 'personal' || isCreatorMode) && (
         <RecipeEditorModal
           open={editorOpen}
+          mode={editorMode}
           initialRecipe={editingRecipe}
           existingIds={recipes.map((r) => r.id)}
           onClose={() => {
             setEditorOpen(false);
             setEditingRecipe(null);
           }}
-          onSave={handleSaveRecipe}
+          onSave={(saved) => {
+            if (editorMode === 'personal' && activeRecipe) {
+              handleSavePersonalEdit(activeRecipe, saved);
+            } else {
+              handleSaveRecipe(saved);
+            }
+          }}
         />
       )}
 

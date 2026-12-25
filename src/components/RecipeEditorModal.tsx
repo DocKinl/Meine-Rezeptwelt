@@ -17,6 +17,7 @@ interface RecipeEditorModalProps {
   open: boolean;
   initialRecipe: Recipe | null; // null = create new
   existingIds: string[];
+  mode?: 'creator' | 'personal';
   onClose: () => void;
   onSave: (recipe: Recipe) => void;
 }
@@ -74,15 +75,18 @@ export function RecipeEditorModal({
   open,
   initialRecipe,
   existingIds,
+  mode = 'creator',
   onClose,
   onSave,
 }: RecipeEditorModalProps) {
+  const isPersonal = mode === 'personal';
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [baseServings, setBaseServings] = useState('4');
   const [servingsLabel, setServingsLabel] = useState('Stück');
   const [prepMode, setPrepMode] = useState('Von Hand');
   const [keywordsText, setKeywordsText] = useState('');
+  const [equipmentText, setEquipmentText] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [ingredients, setIngredients] = useState<DraftIngredient[]>([]);
   const [steps, setSteps] = useState<DraftStep[]>([]);
@@ -101,6 +105,7 @@ export function RecipeEditorModal({
       setServingsLabel(initialRecipe.servingsLabel);
       setPrepMode(initialRecipe.prepMode);
       setKeywordsText((initialRecipe.keywords ?? []).join(', '));
+      setEquipmentText((initialRecipe.equipment ?? []).join(', '));
       setImageUrl(initialRecipe.imageUrl || '');
       setIngredients(initialRecipe.ingredients.map(toDraftIngredient));
       setSteps(initialRecipe.steps.map(toDraftStep));
@@ -111,6 +116,7 @@ export function RecipeEditorModal({
       setServingsLabel('Stück');
       setPrepMode('Von Hand');
       setKeywordsText('');
+      setEquipmentText('');
       setImageUrl('');
       setIngredients([{ name: '', amount: '', unit: 'g', note: '', optional: false }]);
       setSteps([
@@ -300,6 +306,15 @@ export function RecipeEditorModal({
       ),
     );
 
+    const cleanEquipment = Array.from(
+      new Set(
+        equipmentText
+          .split(',')
+          .map((eq) => eq.trim())
+          .filter(Boolean),
+      ),
+    );
+
     const saved: Recipe = {
       id,
       title: cleanTitle,
@@ -312,6 +327,9 @@ export function RecipeEditorModal({
     };
     if (cleanKeywords.length > 0) {
       saved.keywords = cleanKeywords;
+    }
+    if (cleanEquipment.length > 0) {
+      saved.equipment = cleanEquipment;
     }
     if (imageUrl.trim()) {
       saved.imageUrl = imageUrl.trim();
@@ -329,7 +347,9 @@ export function RecipeEditorModal({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label={initialRecipe ? 'Rezept bearbeiten' : 'Neues Rezept'}
+      aria-label={
+        isPersonal ? 'Eigene Anpassung' : initialRecipe ? 'Rezept bearbeiten' : 'Neues Rezept'
+      }
     >
       <form
         onSubmit={handleSubmit}
@@ -338,13 +358,18 @@ export function RecipeEditorModal({
       >
         {/* Header */}
         <div className="px-5 sm:px-6 py-4 bg-white border-b border-[#E2DDD3] flex items-center justify-between gap-4 shrink-0">
-          <h2 className="font-display text-2xl font-semibold text-[#1F1B16]">
-            {initialRecipe ? 'Rezept bearbeiten' : 'Neues Rezept'}
-          </h2>
+          <div className="min-w-0">
+            <h2 className="font-display text-2xl font-semibold text-[#1F1B16]">
+              {isPersonal ? 'Eigene Anpassung' : initialRecipe ? 'Rezept bearbeiten' : 'Neues Rezept'}
+            </h2>
+            {isPersonal && initialRecipe && (
+              <p className="text-xs text-[#5C554C] truncate mt-0.5">{initialRecipe.title}</p>
+            )}
+          </div>
           <button
             type="button"
             onClick={onClose}
-            className="min-w-[44px] min-h-[44px] rounded-xl bg-[#F1EDE6] hover:bg-[#E2DDD3] flex items-center justify-center text-[#1F1B16] cursor-pointer"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-[#F1EDE6] hover:bg-[#E2DDD3] flex items-center justify-center text-[#1F1B16] cursor-pointer shrink-0"
             aria-label="Schließen"
           >
             <X className="w-5 h-5" />
@@ -353,6 +378,13 @@ export function RecipeEditorModal({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-6 space-y-8">
+          {isPersonal && (
+            <div className="p-4 rounded-2xl bg-[#EBF2ED] border border-[#C6DCCD] text-[#21442D] text-sm leading-relaxed">
+              Deine Änderungen werden lokal auf diesem Gerät gespeichert. Das ursprüngliche Rezept
+              bleibt unverändert und kann jederzeit wiederhergestellt werden.
+            </div>
+          )}
+
           {error && (
             <div className="p-4 rounded-2xl bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] text-sm font-medium flex items-start gap-2.5">
               <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
@@ -442,6 +474,19 @@ export function RecipeEditorModal({
                   value={keywordsText}
                   onChange={(e) => setKeywordsText(e.target.value)}
                   placeholder="z. B. Brot, Backstahl, Von Hand, Kalte Gare"
+                  className="w-full min-h-[48px] px-4 rounded-xl bg-white border border-[#D4CEC3] text-[#1F1B16] text-base"
+                />
+              </label>
+
+              <label className="block sm:col-span-2">
+                <span className="text-sm font-medium text-[#1F1B16] block mb-1.5">
+                  Benötigte Gegenstände (optional, durch Komma trennen)
+                </span>
+                <input
+                  type="text"
+                  value={equipmentText}
+                  onChange={(e) => setEquipmentText(e.target.value)}
+                  placeholder="z. B. Große Schüssel, Handrührgerät, Backpapier"
                   className="w-full min-h-[48px] px-4 rounded-xl bg-white border border-[#D4CEC3] text-[#1F1B16] text-base"
                 />
               </label>
@@ -713,7 +758,7 @@ export function RecipeEditorModal({
             type="submit"
             className="min-h-[48px] px-6 rounded-xl bg-[#2D5A3D] hover:bg-[#21442D] text-white font-semibold text-sm cursor-pointer"
           >
-            Speichern
+            {isPersonal ? 'Änderungen speichern' : 'Speichern'}
           </button>
         </div>
       </form>

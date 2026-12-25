@@ -296,6 +296,19 @@ export function parseAndValidateRecipesJson(raw: string): ValidationResult {
         recipe.keywords = cleanKeywords;
       }
     }
+    if (Array.isArray(item.equipment)) {
+      const cleanEquipment = Array.from(
+        new Set(
+          item.equipment
+            .filter((eq): eq is string => typeof eq === 'string')
+            .map((eq) => eq.trim())
+            .filter(Boolean),
+        ),
+      );
+      if (cleanEquipment.length > 0) {
+        recipe.equipment = cleanEquipment;
+      }
+    }
     if (typeof item.imageUrl === 'string' && item.imageUrl.trim()) {
       recipe.imageUrl = item.imageUrl.trim();
     }

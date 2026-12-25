@@ -219,8 +219,8 @@ export function RecipeAssistantModal({
               </p>
             )}
             <p className="text-xs text-[#6B6257]">
-              Das Original-Rezept bleibt unverändert. Änderungen gelten zunächst nur für deine
-              aktuelle Sitzung.
+              Das Original-Rezept bleibt unverändert. Deine Auswahl wird lokal auf diesem Gerät
+              gespeichert und kann jederzeit zurückgesetzt werden.
             </p>
           </section>
         </div>

@@ -61,6 +61,7 @@ export interface Recipe {
   servingsLabel: string;
   prepMode: string;
   keywords?: string[];
+  equipment?: string[];
   ingredients: Ingredient[];
   steps: RecipeStep[];
   imageUrl?: string;

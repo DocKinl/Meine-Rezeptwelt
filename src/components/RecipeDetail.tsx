@@ -15,6 +15,7 @@ import {
   Layers,
   SlidersHorizontal,
   RotateCcw,
+  Wrench,
 } from 'lucide-react';
 import { ActiveTimer, Recipe, RecipeComment, RecipeStats } from '../types/recipe';
 import { getRecipeCoverImage } from '../data/starterRecipes';
@@ -53,6 +54,9 @@ interface RecipeDetailProps {
   adaptiveSummary: string;
   onOpenAssistant: () => void;
   onResetAdaptive: () => void;
+  hasPersonalEdit: boolean;
+  onEditPersonal: () => void;
+  onRestoreOriginal: () => void;
 }
 
 export function RecipeDetail({
@@ -80,18 +84,38 @@ export function RecipeDetail({
   adaptiveSummary,
   onOpenAssistant,
   onResetAdaptive,
+  hasPersonalEdit,
+  onEditPersonal,
+  onRestoreOriginal,
 }: RecipeDetailProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmRestore, setConfirmRestore] = useState(false);
+  const [checkedEquipment, setCheckedEquipment] = useState<Set<number>>(new Set());
   const [imgFailed, setImgFailed] = useState(false);
   const [hoverStar, setHoverStar] = useState<number | null>(null);
   const coverImage = getRecipeCoverImage(recipe);
   const totalSec = getTotalTimerSeconds(recipe);
   const ratingInfo = getAverageRating(stats.ratings);
+  const equipmentList = recipe.equipment ?? [];
 
   useEffect(() => {
     setImgFailed(false);
     setConfirmDelete(false);
+    setConfirmRestore(false);
+    setCheckedEquipment(new Set());
   }, [recipe.id]);
+
+  const toggleEquipment = (idx: number) => {
+    setCheckedEquipment((prev) => {
+      const next = new Set(prev);
+      if (next.has(idx)) {
+        next.delete(idx);
+      } else {
+        next.add(idx);
+      }
+      return next;
+    });
+  };
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-28 sm:pb-16">
@@ -281,52 +305,172 @@ export function RecipeDetail({
                 </p>
               </div>
 
-              {isAdapted && (
+              {(hasPersonalEdit || isAdapted) && (
                 <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={onOpenAssistant}
-                    className="min-h-[34px] px-3 rounded-xl bg-[#EBF2ED] border border-[#C6DCCD] text-[#21442D] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#DAE8DE] transition-colors"
-                  >
-                    <SlidersHorizontal className="w-3.5 h-3.5" />
-                    {adaptiveSummary}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onResetAdaptive}
-                    className="min-h-[34px] px-2.5 rounded-xl bg-[#F1EDE6] hover:bg-[#E2DDD3] text-[#1F1B16] text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
-                  >
-                    <RotateCcw className="w-3 h-3" />
-                    Zurücksetzen
-                  </button>
+                  {hasPersonalEdit && (
+                    <button
+                      type="button"
+                      onClick={onEditPersonal}
+                      className="min-h-[34px] px-3 rounded-xl bg-[#EBF2ED] border border-[#C6DCCD] text-[#21442D] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#DAE8DE] transition-colors"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      Eigene Anpassung gespeichert
+                    </button>
+                  )}
+
+                  {isAdapted && (
+                    <button
+                      type="button"
+                      onClick={onOpenAssistant}
+                      className="min-h-[34px] px-3 rounded-xl bg-[#EBF2ED] border border-[#C6DCCD] text-[#21442D] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#DAE8DE] transition-colors"
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      {adaptiveSummary}
+                    </button>
+                  )}
+
+                  {hasPersonalEdit ? (
+                    confirmRestore ? (
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmRestore(false);
+                            onRestoreOriginal();
+                          }}
+                          className="min-h-[34px] px-3 rounded-xl bg-[#991B1B] hover:bg-[#7F1D1D] text-white text-xs font-semibold cursor-pointer transition-colors"
+                        >
+                          Ja, wiederherstellen
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmRestore(false)}
+                          className="min-h-[34px] px-2.5 rounded-xl bg-[#F1EDE6] hover:bg-[#E2DDD3] text-[#1F1B16] text-xs font-medium cursor-pointer transition-colors"
+                        >
+                          Abbrechen
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmRestore(true)}
+                        className="min-h-[34px] px-2.5 rounded-xl bg-[#F1EDE6] hover:bg-[#E2DDD3] text-[#1F1B16] text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        Original wiederherstellen
+                      </button>
+                    )
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={onResetAdaptive}
+                      className="min-h-[34px] px-2.5 rounded-xl bg-[#F1EDE6] hover:bg-[#E2DDD3] text-[#1F1B16] text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      Original wiederherstellen
+                    </button>
+                  )}
                 </div>
               )}
 
-              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => onStartCookMode(0)}
-                  className="min-h-[56px] px-7 rounded-2xl bg-[#2D5A3D] hover:bg-[#21442D] text-white font-semibold text-base flex items-center justify-center gap-2.5 cursor-pointer transition-colors whitespace-nowrap"
-                >
-                  <Play className="w-5 h-5 fill-current" />
-                  Kochmodus starten
-                </button>
-
-                {hasAssistant && (
+              <div className="space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                   <button
                     type="button"
-                    onClick={onOpenAssistant}
-                    className="min-h-[56px] px-5 rounded-2xl border border-[#D4CEC3] bg-white hover:bg-[#F7F4EF] text-[#1F1B16] font-semibold text-base flex items-center justify-center gap-2 cursor-pointer transition-colors whitespace-nowrap"
+                    onClick={() => onStartCookMode(0)}
+                    className="min-h-[56px] px-7 rounded-2xl bg-[#2D5A3D] hover:bg-[#21442D] text-white font-semibold text-base flex items-center justify-center gap-2.5 cursor-pointer transition-colors whitespace-nowrap"
                   >
-                    <SlidersHorizontal className="w-5 h-5 text-[#2D5A3D]" />
-                    Rezept anpassen
+                    <Play className="w-5 h-5 fill-current" />
+                    Kochmodus starten
                   </button>
+
+                  {hasAssistant ? (
+                    <button
+                      type="button"
+                      onClick={onOpenAssistant}
+                      className="min-h-[56px] px-5 rounded-2xl border border-[#D4CEC3] bg-white hover:bg-[#F7F4EF] text-[#1F1B16] font-semibold text-base flex items-center justify-center gap-2 cursor-pointer transition-colors whitespace-nowrap"
+                    >
+                      <SlidersHorizontal className="w-5 h-5 text-[#2D5A3D]" />
+                      Rezept anpassen
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={onEditPersonal}
+                      className="min-h-[56px] px-5 rounded-2xl border border-[#D4CEC3] bg-white hover:bg-[#F7F4EF] text-[#1F1B16] font-semibold text-base flex items-center justify-center gap-2 cursor-pointer transition-colors whitespace-nowrap"
+                    >
+                      <Pencil className="w-4 h-4 text-[#2D5A3D]" />
+                      Rezept anpassen
+                    </button>
+                  )}
+                </div>
+
+                {hasAssistant && (
+                  <div>
+                    <button
+                      type="button"
+                      onClick={onEditPersonal}
+                      className="min-h-[38px] px-2 -ml-2 rounded-lg text-sm font-medium text-[#5C554C] hover:text-[#1F1B16] hover:bg-[#F1EDE6] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <Pencil className="w-3.5 h-3.5 text-[#2D5A3D]" />
+                      Zutaten & Schritte selbst anpassen
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Required Equipment / Utensils Overview (only if present on the recipe) */}
+      {equipmentList.length > 0 && (
+        <section className="bg-white rounded-3xl border border-[#E2DDD3] p-6 mb-8">
+          <div className="flex items-center justify-between gap-4 pb-4 mb-4 border-b border-[#E9E4DB]">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Wrench className="w-5 h-5 text-[#2D5A3D] shrink-0" aria-hidden="true" />
+              <h2 className="font-display text-2xl font-semibold text-[#1F1B16]">
+                Benötigte Gegenstände
+              </h2>
+            </div>
+            <span className="text-sm text-[#5C554C] tabular-nums shrink-0">
+              {checkedEquipment.size}/{equipmentList.length} bereit
+            </span>
+          </div>
+
+          <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {equipmentList.map((item, idx) => {
+              const isChecked = checkedEquipment.has(idx);
+              return (
+                <li key={`${item}-${idx}`}>
+                  <button
+                    type="button"
+                    onClick={() => toggleEquipment(idx)}
+                    className={`w-full min-h-[48px] px-3.5 py-2.5 rounded-xl border text-left flex items-center gap-3 cursor-pointer transition-colors ${
+                      isChecked
+                        ? 'bg-[#FAF8F5] border-[#E9E4DB] text-[#8A8277]'
+                        : 'bg-white border-[#E2DDD3] hover:bg-[#FAF8F5] hover:border-[#C2B9AA] text-[#1F1B16]'
+                    }`}
+                  >
+                    <span
+                      className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 transition-colors ${
+                        isChecked
+                          ? 'bg-[#2D5A3D] text-white'
+                          : 'border-2 border-[#C8C0B4] bg-white'
+                      }`}
+                    >
+                      {isChecked && <Check className="w-3 h-3 stroke-[2.5]" />}
+                    </span>
+                    <span className={`text-sm font-medium leading-snug ${isChecked ? 'line-through' : ''}`}>
+                      {item}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {/* Content Grid: Ingredients & Steps */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">

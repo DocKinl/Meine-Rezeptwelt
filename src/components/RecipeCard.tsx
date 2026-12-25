@@ -8,6 +8,7 @@ interface RecipeCardProps {
   recipe: Recipe;
   stats: RecipeStats;
   activeTimers: ActiveTimer[];
+  isCustomized?: boolean;
   onOpen: () => void;
   onToggleLike: () => void;
 }
@@ -16,6 +17,7 @@ export function RecipeCard({
   recipe,
   stats,
   activeTimers,
+  isCustomized = false,
   onOpen,
   onToggleLike,
 }: RecipeCardProps) {
@@ -62,6 +64,12 @@ export function RecipeCard({
             <span className="tabular-nums">
               {recipe.baseServings} {recipe.servingsLabel}
             </span>
+            {isCustomized && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="text-[#2D5A3D] font-semibold">Angepasst</span>
+              </>
+            )}
           </div>
 
           <h2 className="font-display text-2xl font-semibold text-[#1F1B16] leading-snug group-hover:text-[#2D5A3D] transition-colors">
