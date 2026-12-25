@@ -1,6 +1,6 @@
 {
-  "name": "Dominic's Rezeptwelt",
-  "description": "Mobile-freundliche Küchen-App mit Rezeptsammlung, Portionsrechner, Schritt-für-Schritt-Kochmodus und Hintergrund-Timern.",
+  "name": "Geschmacksache",
+  "description": "Kochen ist Geschmacksache. Finde Inspiration. Passe Rezepte an. Koche auf deine Art.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

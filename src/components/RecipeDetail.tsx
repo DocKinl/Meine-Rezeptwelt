@@ -18,7 +18,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { ActiveTimer, Recipe, RecipeComment, RecipeStats } from '../types/recipe';
-import { getRecipeCoverImage } from '../data/starterRecipes';
+import { getRecipeCoverImage, isRecipeImageAiGenerated } from '../data/starterRecipes';
 import { RecipeComments } from './RecipeComments';
 import {
   formatCountdownMs,
@@ -37,6 +37,7 @@ interface RecipeDetailProps {
   onToggleIngredient: (idx: number) => void;
   onBack: () => void;
   onStartCookMode: (stepIndex: number) => void;
+  onStartWithQuestions?: () => void;
   isCreatorMode: boolean;
   onEdit: () => void;
   onDelete: () => void;
@@ -67,6 +68,7 @@ export function RecipeDetail({
   onToggleIngredient,
   onBack,
   onStartCookMode,
+  onStartWithQuestions,
   isCreatorMode,
   onEdit,
   onDelete,
@@ -94,6 +96,7 @@ export function RecipeDetail({
   const [imgFailed, setImgFailed] = useState(false);
   const [hoverStar, setHoverStar] = useState<number | null>(null);
   const coverImage = getRecipeCoverImage(recipe);
+  const isAiImage = isRecipeImageAiGenerated(recipe);
   const totalSec = getTotalTimerSeconds(recipe);
   const ratingInfo = getAverageRating(stats.ratings);
   const equipmentList = recipe.equipment ?? [];
@@ -178,13 +181,20 @@ export function RecipeDetail({
         <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
           <div className="lg:col-span-6 bg-[#EFEAE1] relative min-h-[220px] sm:min-h-[280px]">
             {coverImage && !imgFailed ? (
-              <img
-                src={coverImage}
-                alt={recipe.title}
-                referrerPolicy="no-referrer"
-                onError={() => setImgFailed(true)}
-                className="w-full h-full object-cover"
-              />
+              <>
+                <img
+                  src={coverImage}
+                  alt={recipe.title}
+                  referrerPolicy="no-referrer"
+                  onError={() => setImgFailed(true)}
+                  className="w-full h-full object-cover"
+                />
+                {isAiImage && (
+                  <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-[2px] text-[11px] font-medium text-white/95 pointer-events-none">
+                    KI-generiertes Bild
+                  </span>
+                )}
+              </>
             ) : (
               <div className="w-full h-full flex flex-col items-center justify-center gap-3 p-8 text-[#6B6257] bg-gradient-to-br from-[#F1EDE6] to-[#E5DFD5]">
                 <ChefHat className="w-12 h-12 opacity-60" />
@@ -377,7 +387,9 @@ export function RecipeDetail({
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => onStartCookMode(0)}
+                    onClick={() =>
+                      onStartWithQuestions ? onStartWithQuestions() : onStartCookMode(0)
+                    }
                     className="min-h-[56px] px-7 rounded-2xl bg-[#2D5A3D] hover:bg-[#21442D] text-white font-semibold text-base flex items-center justify-center gap-2.5 cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <Play className="w-5 h-5 fill-current" />
@@ -647,7 +659,7 @@ export function RecipeDetail({
       <div className="sm:hidden fixed bottom-0 left-0 right-0 z-30 p-4 pb-safe bg-gradient-to-t from-[#FAF8F5] via-[#FAF8F5] to-transparent">
         <button
           type="button"
-          onClick={() => onStartCookMode(0)}
+          onClick={() => (onStartWithQuestions ? onStartWithQuestions() : onStartCookMode(0))}
           className="w-full min-h-[56px] rounded-2xl bg-[#2D5A3D] hover:bg-[#21442D] text-white font-semibold text-base flex items-center justify-center gap-2.5 shadow-lg cursor-pointer"
         >
           <Play className="w-5 h-5 fill-current" />

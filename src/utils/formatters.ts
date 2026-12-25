@@ -264,6 +264,9 @@ export function parseAndValidateRecipesJson(raw: string): ValidationResult {
       if (typeof st.imageUrl === 'string' && st.imageUrl.trim()) {
         cleanStep.imageUrl = st.imageUrl.trim();
       }
+      if (typeof st.imageIsAiGenerated === 'boolean') {
+        cleanStep.imageIsAiGenerated = st.imageIsAiGenerated;
+      }
       if (typeof st.parallelGroup === 'string' && st.parallelGroup.trim()) {
         cleanStep.parallelGroup = st.parallelGroup.trim();
       }
@@ -311,6 +314,9 @@ export function parseAndValidateRecipesJson(raw: string): ValidationResult {
     }
     if (typeof item.imageUrl === 'string' && item.imageUrl.trim()) {
       recipe.imageUrl = item.imageUrl.trim();
+    }
+    if (typeof item.imageIsAiGenerated === 'boolean') {
+      recipe.imageIsAiGenerated = item.imageIsAiGenerated;
     }
     if (item.adaptiveConfig && typeof item.adaptiveConfig === 'object' && !Array.isArray(item.adaptiveConfig)) {
       recipe.adaptiveConfig = item.adaptiveConfig as Recipe['adaptiveConfig'];

@@ -14,6 +14,7 @@ export interface RecipeStep {
   timerSec: number | null;
   repeat?: number;
   imageUrl?: string;
+  imageIsAiGenerated?: boolean;
   parallelGroup?: string;
   parallelWith?: number;
 }
@@ -48,9 +49,12 @@ export interface AdaptiveConfig {
   schedulePresets?: SchedulePresetConfig[];
 }
 
+export type WorkflowMode = 'mise-en-place' | 'while-cooking';
+
 export interface AdaptiveSelection {
   yeast: YeastType;
   schedule: SchedulePresetKey;
+  workflow?: WorkflowMode;
 }
 
 export interface Recipe {
@@ -65,6 +69,7 @@ export interface Recipe {
   ingredients: Ingredient[];
   steps: RecipeStep[];
   imageUrl?: string;
+  imageIsAiGenerated?: boolean;
   adaptiveConfig?: AdaptiveConfig;
 }
 

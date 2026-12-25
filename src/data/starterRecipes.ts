@@ -26,6 +26,14 @@ export const DEFAULT_RECIPE_COVERS: Record<string, string> = {
   'butterplaetzchen-verzierung': BUTTER_COOKIES_IMAGE,
 };
 
+const GENERATED_IMAGE_URLS = new Set<string>([
+  ciabattaImg,
+  pizzaDoughImg,
+  pizzaSauceImg,
+  butterCookiesImg,
+  ...Object.keys(LEGACY_ASSET_MAP),
+]);
+
 export const STARTER_RECIPES: Recipe[] = [
   {
     id: 'ciabatta-broetchen-backstahl',
@@ -34,6 +42,7 @@ export const STARTER_RECIPES: Recipe[] = [
     baseServings: 8,
     servingsLabel: 'Stück',
     prepMode: 'Von Hand',
+    imageIsAiGenerated: true,
     keywords: ['Brot', 'Brötchen', 'Backstahl', 'Von Hand', 'Kalte Gare'],
     equipment: [
       'Große Schüssel (mit Abdeckung)',
@@ -200,6 +209,7 @@ export const STARTER_RECIPES: Recipe[] = [
     baseServings: 4,
     servingsLabel: 'Teiglinge',
     prepMode: 'Von Hand',
+    imageIsAiGenerated: true,
     keywords: ['Pizza', 'Backstein', 'Von Hand', 'Hefeteig'],
     equipment: ['Große Schüssel (mit Abdeckung)', 'Backstein'],
     adaptiveConfig: {
@@ -296,6 +306,7 @@ export const STARTER_RECIPES: Recipe[] = [
     baseServings: 4,
     servingsLabel: 'Pizzen',
     prepMode: 'Von Hand',
+    imageIsAiGenerated: true,
     keywords: ['Pizza', 'Soße', 'Tomate', 'Von Hand', 'Schnell'],
     equipment: ['Schüssel (mit Abdeckung)', 'Gabel'],
     ingredients: [
@@ -338,6 +349,7 @@ export const STARTER_RECIPES: Recipe[] = [
     baseServings: 40,
     servingsLabel: 'Plätzchen',
     prepMode: 'Von Hand',
+    imageIsAiGenerated: true,
     keywords: ['Plätzchen', 'Weihnachten', 'Backen', 'Mürbeteig', 'Verzierung'],
     equipment: [
       'Frischhaltefolie oder Dose',
@@ -446,4 +458,15 @@ export function getRecipeCoverImage(recipe: Recipe): string | undefined {
     return BUTTER_COOKIES_IMAGE;
   }
   return undefined;
+}
+
+export function isRecipeImageAiGenerated(recipe: Recipe): boolean {
+  if (typeof recipe.imageIsAiGenerated === 'boolean') {
+    return recipe.imageIsAiGenerated;
+  }
+  const resolved = getRecipeCoverImage(recipe);
+  if (!resolved) return false;
+  if (GENERATED_IMAGE_URLS.has(resolved)) return true;
+  if (recipe.imageUrl?.trim() && GENERATED_IMAGE_URLS.has(recipe.imageUrl.trim())) return true;
+  return false;
 }

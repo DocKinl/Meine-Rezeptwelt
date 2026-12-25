@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { ActiveTimer, Recipe, RecipeStep } from '../types/recipe';
 import { playKitchenChime, unlockAudio } from '../utils/audio';
 
-const TIMERS_STORAGE_KEY = 'dominics_rezeptwelt_timers_v1';
+const TIMERS_STORAGE_KEY = 'geschmacksache_timers_v1';
 
 export function makeTimerKey(recipeId: string, stepId: number): string {
   return `${recipeId}::${stepId}`;

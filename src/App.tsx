@@ -31,6 +31,7 @@ import { CreatorModeModal } from './components/CreatorModeModal';
 import { NavigationDrawer, type ListScope } from './components/NavigationDrawer';
 import { AccountModal } from './components/AccountModal';
 import { RecipeAssistantModal } from './components/RecipeAssistantModal';
+import geschmacksacheLogo from './assets/images/geschmacksache_opt_spoon_leaf_1798207221609.jpg';
 import { CREATOR_PIN } from './config/appConfig';
 import {
   applyAdaptiveSelection,
@@ -39,14 +40,13 @@ import {
 } from './utils/adaptive';
 import { slugifyTitle } from './utils/formatters';
 
-const RECIPES_STORAGE_KEY = 'dominics_rezeptwelt_recipes_v1';
-const REPEATS_STORAGE_KEY = 'dominics_rezeptwelt_repeats_v1';
-const COMMENTS_STORAGE_KEY = 'dominics_rezeptwelt_comments_v1';
-const STATS_STORAGE_KEY = 'dominics_rezeptwelt_stats_v1';
-const CREATOR_SESSION_KEY = 'dominics_rezeptwelt_creator_session_v1';
-const ADAPTIVE_SESSION_KEY = 'dominics_rezeptwelt_adaptive_session_v1';
-const ADAPTIVE_STORAGE_KEY = 'dominics_rezeptwelt_adaptive_v1';
-const PERSONAL_EDITS_STORAGE_KEY = 'dominics_rezeptwelt_personal_edits_v1';
+const RECIPES_STORAGE_KEY = 'geschmacksache_recipes_v1';
+const REPEATS_STORAGE_KEY = 'geschmacksache_repeats_v1';
+const COMMENTS_STORAGE_KEY = 'geschmacksache_comments_v1';
+const STATS_STORAGE_KEY = 'geschmacksache_stats_v1';
+const CREATOR_SESSION_KEY = 'geschmacksache_creator_session_v1';
+const ADAPTIVE_STORAGE_KEY = 'geschmacksache_adaptive_v1';
+const PERSONAL_EDITS_STORAGE_KEY = 'geschmacksache_personal_edits_v1';
 
 const OLD_CIABATTA_STEP4_TEXT =
   '30–60 Min bei Raumtemperatur anspringen lassen, dann abgedeckt im Kühlschrank reifen lassen.';
@@ -76,6 +76,11 @@ function migrateStarterRecipe(recipe: Recipe, starter: Recipe): Recipe {
   // Backfill equipment if missing on starter recipe
   if (updated.equipment === undefined && starter.equipment) {
     updated = { ...updated, equipment: [...starter.equipment] };
+  }
+
+  // Backfill AI image flag if missing on starter recipe
+  if (updated.imageIsAiGenerated === undefined && starter.imageIsAiGenerated !== undefined) {
+    updated = { ...updated, imageIsAiGenerated: starter.imageIsAiGenerated };
   }
 
   // Backfill adaptiveConfig if missing on starter recipe
@@ -134,8 +139,8 @@ function migrateStarterRecipe(recipe: Recipe, starter: Recipe): Recipe {
   return updated;
 }
 
-const PIZZA_SAUCE_MIGRATION_KEY = 'dominics_rezeptwelt_migrated_pizzasosse_v1';
-const BUTTER_COOKIES_MIGRATION_KEY = 'dominics_rezeptwelt_migrated_butterplaetzchen_v1';
+const PIZZA_SAUCE_MIGRATION_KEY = 'geschmacksache_migrated_pizzasosse_v1';
+const BUTTER_COOKIES_MIGRATION_KEY = 'geschmacksache_migrated_butterplaetzchen_v1';
 
 function loadRecipes(): Recipe[] {
   try {
@@ -230,8 +235,7 @@ function loadCreatorModeSession(): boolean {
 
 function loadAdaptiveSelections(): Record<string, AdaptiveSelection> {
   try {
-    const raw =
-      localStorage.getItem(ADAPTIVE_STORAGE_KEY) ?? sessionStorage.getItem(ADAPTIVE_SESSION_KEY);
+    const raw = localStorage.getItem(ADAPTIVE_STORAGE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === 'object' ? parsed : {};
@@ -281,6 +285,7 @@ export default function App() {
   const [creatorModalOpen, setCreatorModalOpen] = useState(false);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantMode, setAssistantMode] = useState<'configure' | 'start'>('configure');
 
   // Modals / Drawers
   const [ingredientsOpen, setIngredientsOpen] = useState(false);
@@ -750,18 +755,37 @@ export default function App() {
       id = `${baseSlug}-${counter++}`;
     }
 
+    // Renumber steps strictly 1..N (e.g. if Mise en Place step id=0 was prepended) while keeping parallelWith links valid
+    const hasZeroId = adaptedRecipe.steps.some((s) => s.id <= 0);
+    const idMap = new Map<number, number>();
+    const normalizedSteps = hasZeroId
+      ? adaptedRecipe.steps.map((s, idx) => {
+          const nextId = idx + 1;
+          idMap.set(s.id, nextId);
+          return s;
+        }).map((s) => ({
+          ...s,
+          id: idMap.get(s.id) ?? s.id,
+          ...(typeof s.parallelWith === 'number'
+            ? { parallelWith: idMap.get(s.parallelWith) ?? s.parallelWith }
+            : {}),
+        }))
+      : adaptedRecipe.steps;
+
     const cover = getRecipeCoverImage(baseRecipe);
     const variant: Recipe = {
       ...adaptedRecipe,
+      steps: normalizedSteps,
       id,
       title: `${baseRecipe.title} (${summaryLabel})`,
       imageUrl: cover,
+      imageIsAiGenerated: baseRecipe.imageIsAiGenerated,
       // Omit adaptiveConfig on saved snapshot variant so its converted values stay exact
       adaptiveConfig: undefined,
     };
 
     setRecipes((prev) => [variant, ...prev]);
-    // Reset session override on original so original stays pristine
+    // Reset adaptive override on original so original stays pristine
     setAdaptiveByRecipe((prev) => {
       const next = { ...prev };
       delete next[baseRecipe.id];
@@ -971,9 +995,15 @@ export default function App() {
                   setListScope('all');
                   setView({ name: 'list' });
                 }}
-                className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-[#1F1B16] whitespace-nowrap shrink-0 cursor-pointer"
+                className="flex items-center gap-2.5 font-display text-xl sm:text-2xl font-semibold tracking-tight text-[#1F1B16] whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Meine Rezeptwelt
+                <img
+                  src={geschmacksacheLogo}
+                  alt=""
+                  aria-hidden="true"
+                  className="w-8 h-8 rounded-lg object-cover border border-black/10 shrink-0"
+                />
+                <span>Geschmacksache</span>
               </button>
             </div>
 
@@ -1052,13 +1082,18 @@ export default function App() {
           {/* Editorial Intro + Search Toolbar */}
           <div className="mb-6 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
             <div>
+              {listScope !== 'favorites' && (
+                <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.16em] text-[#2D5A3D] mb-2">
+                  Deine Küche · Deine Rezepte · Dein Geschmack
+                </p>
+              )}
               <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#1F1B16] leading-tight">
-                {listScope === 'favorites' ? 'Deine Favoriten' : 'Deine Küche, Schritt für Schritt'}
+                {listScope === 'favorites' ? 'Deine Favoriten' : 'Kochen ist Geschmacksache.'}
               </h1>
               <p className="text-base sm:text-lg text-[#5C554C] mt-2.5 max-w-[54ch]">
                 {listScope === 'favorites'
                   ? 'Alle Rezepte, die du mit einem Herz markiert hast.'
-                  : 'Wähle ein Rezept, passe die Menge an und koche entspannt mit laufenden Hintergrund-Timern.'}
+                  : 'Finde Inspiration. Passe Rezepte an. Koche auf deine Art.'}
               </p>
             </div>
 
@@ -1227,6 +1262,10 @@ export default function App() {
                 setView({ name: 'cook', recipeId: activeRecipe.id, stepIndex: stepIdx });
                 window.scrollTo({ top: 0 });
               }}
+              onStartWithQuestions={() => {
+                setAssistantMode('start');
+                setAssistantOpen(true);
+              }}
               isCreatorMode={isCreatorMode}
               onEdit={() => {
                 setEditorMode('creator');
@@ -1248,7 +1287,10 @@ export default function App() {
               hasAssistant={activeAdaptive.hasAssistant}
               isAdapted={activeAdaptive.isAdapted}
               adaptiveSummary={activeAdaptive.summaryLabel}
-              onOpenAssistant={() => setAssistantOpen(true)}
+              onOpenAssistant={() => {
+                setAssistantMode('configure');
+                setAssistantOpen(true);
+              }}
               onResetAdaptive={() => handleResetAdaptive(activePersonalBase)}
               hasPersonalEdit={activeHasPersonalEdit}
               onEditPersonal={() => {
@@ -1286,7 +1328,10 @@ export default function App() {
           hasAssistant={activeAdaptive.hasAssistant}
           isAdapted={activeAdaptive.isAdapted}
           adaptiveSummary={activeAdaptive.summaryLabel}
-          onOpenAssistant={() => setAssistantOpen(true)}
+          onOpenAssistant={() => {
+            setAssistantMode('configure');
+            setAssistantOpen(true);
+          }}
           onResetAdaptive={() =>
             handleResetAdaptive(activePersonalBase ?? activeRecipe)
           }
@@ -1297,7 +1342,22 @@ export default function App() {
       {view.name !== 'cook' && (
         <footer className="mt-auto border-t border-[#E2DDD3] bg-[#FAF8F5]">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex items-center justify-between gap-4 text-xs text-[#6B6257]">
-            <span>Meine Rezeptwelt</span>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <img
+                src={geschmacksacheLogo}
+                alt=""
+                aria-hidden="true"
+                className="w-6 h-6 rounded-md object-cover border border-black/10 shrink-0"
+              />
+              <div className="min-w-0">
+                <span className="font-semibold text-[#1F1B16] block leading-tight">
+                  Geschmacksache
+                </span>
+                <span className="hidden sm:block text-[10px] uppercase tracking-[0.12em] text-[#6B6257] mt-0.5 truncate">
+                  Deine Küche · Deine Rezepte · Dein Geschmack
+                </span>
+              </div>
+            </div>
 
             {isCreatorMode ? (
               <div className="flex items-center gap-2">
@@ -1365,15 +1425,22 @@ export default function App() {
         />
       )}
 
-      {/* Dynamic Recipe Assistant Modal */}
-      {activeRecipe && activePersonalBase && activeAdaptive && activeAdaptive.hasAssistant && (
+      {/* Dynamic Recipe Assistant / Pre-Cook Start Modal */}
+      {activeRecipe && activePersonalBase && activeAdaptive && (
         <RecipeAssistantModal
           open={assistantOpen}
+          mode={assistantMode}
           recipe={activePersonalBase}
           servings={getServings(activeRecipe)}
           currentSelection={activeAdaptive.selection}
           onClose={() => setAssistantOpen(false)}
-          onApply={(nextSel) => handleApplyAdaptive(activePersonalBase, nextSel)}
+          onApply={(nextSel) => {
+            handleApplyAdaptive(activePersonalBase, nextSel);
+            if (assistantMode === 'start') {
+              setView({ name: 'cook', recipeId: activeRecipe.id, stepIndex: 0 });
+              window.scrollTo({ top: 0 });
+            }
+          }}
           onReset={() => handleResetAdaptive(activePersonalBase)}
           onSaveAsVariant={(adapted, label) =>
             handleSaveAdaptiveVariant(activePersonalBase, adapted, label)

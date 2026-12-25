@@ -1,5 +1,5 @@
 /**
- * Zentrale Konfiguration für Meine Rezeptwelt.
+ * Zentrale Konfiguration für Geschmacksache.
  * Alle wichtigen Flags und Konstanten befinden sich gebündelt an dieser Stelle.
  */
 

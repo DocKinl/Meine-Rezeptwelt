@@ -1,6 +1,12 @@
 import { useState, useEffect, useMemo } from 'react';
-import { X, SlidersHorizontal, RotateCcw, BookmarkPlus, Check } from 'lucide-react';
-import { AdaptiveSelection, Recipe, SchedulePresetKey, YeastType } from '../types/recipe';
+import { X, SlidersHorizontal, RotateCcw, BookmarkPlus, Check, Play } from 'lucide-react';
+import {
+  AdaptiveSelection,
+  Recipe,
+  SchedulePresetKey,
+  WorkflowMode,
+  YeastType,
+} from '../types/recipe';
 import {
   applyAdaptiveSelection,
   getDefaultSelection,
@@ -10,9 +16,10 @@ import { formatScaledAmount, formatTotalDuration, getTotalTimerSeconds } from '.
 
 interface RecipeAssistantModalProps {
   open: boolean;
-  recipe: Recipe; // Always pass the ORIGINAL base recipe here
+  recipe: Recipe; // Always pass the base recipe (original or user's personal edit)
   servings: number;
   currentSelection: AdaptiveSelection;
+  mode?: 'configure' | 'start';
   onClose: () => void;
   onApply: (selection: AdaptiveSelection) => void;
   onReset: () => void;
@@ -24,6 +31,7 @@ export function RecipeAssistantModal({
   recipe,
   servings,
   currentSelection,
+  mode = 'configure',
   onClose,
   onApply,
   onReset,
@@ -33,7 +41,10 @@ export function RecipeAssistantModal({
 
   useEffect(() => {
     if (open) {
-      setDraft(currentSelection);
+      setDraft({
+        ...currentSelection,
+        workflow: currentSelection.workflow ?? 'while-cooking',
+      });
     }
   }, [open, currentSelection]);
 
@@ -49,17 +60,28 @@ export function RecipeAssistantModal({
   const preview = useMemo(() => applyAdaptiveSelection(recipe, draft), [recipe, draft]);
   const defaultSel = useMemo(() => getDefaultSelection(recipe), [recipe]);
   const isDraftDefault =
-    draft.yeast === defaultSel.yeast && draft.schedule === defaultSel.schedule;
+    draft.yeast === defaultSel.yeast &&
+    draft.schedule === defaultSel.schedule &&
+    (draft.workflow ?? 'while-cooking') === 'while-cooking';
 
-  if (!open || !recipe.adaptiveConfig) return null;
+  if (!open) return null;
 
   const cfg = recipe.adaptiveConfig;
   const canSwitchYeast = Boolean(
-    cfg.supportsYeastSwitch && recipe.ingredients.some(isYeastIngredient),
+    cfg?.supportsYeastSwitch && recipe.ingredients.some(isYeastIngredient),
   );
-  const presets = cfg.schedulePresets ?? [];
+  const presets = cfg?.schedulePresets ?? [];
   const previewYeast = preview.recipe.ingredients.find(isYeastIngredient);
   const previewTotalSec = getTotalTimerSeconds(preview.recipe);
+  const isStartMode = mode === 'start';
+
+  // Sequential question numbering regardless of which options a recipe supports
+  let questionNumber = 1;
+  const yeastQuestionNo = canSwitchYeast ? questionNumber++ : null;
+  const scheduleQuestionNo = presets.length > 0 ? questionNumber++ : null;
+  const workflowQuestionNo = questionNumber++;
+
+  const activeWorkflow: WorkflowMode = draft.workflow ?? 'while-cooking';
 
   return (
     <div
@@ -67,7 +89,7 @@ export function RecipeAssistantModal({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="Rezept-Assistent"
+      aria-label={isStartMode ? 'Kochmodus vorbereiten' : 'Rezept anpassen'}
     >
       <div
         className="w-full sm:max-w-xl max-h-[92vh] bg-[#FAF8F5] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-sheet-up"
@@ -79,7 +101,7 @@ export function RecipeAssistantModal({
             <SlidersHorizontal className="w-5 h-5 text-[#2D5A3D] shrink-0" />
             <div className="min-w-0">
               <h2 className="font-display text-xl font-semibold text-[#1F1B16] truncate">
-                Rezept anpassen
+                {isStartMode ? 'Wie möchtest du heute kochen?' : 'Rezept anpassen'}
               </h2>
               <p className="text-xs text-[#5C554C] truncate">{recipe.title}</p>
             </div>
@@ -96,11 +118,11 @@ export function RecipeAssistantModal({
 
         {/* Questions Body */}
         <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-6">
-          {/* Frage 1: Hefeart */}
-          {canSwitchYeast && (
+          {/* Frage: Hefeart */}
+          {canSwitchYeast && yeastQuestionNo !== null && (
             <section className="space-y-3">
               <h3 className="text-base font-semibold text-[#1F1B16]">
-                1. Welche Hefe verwendest du?
+                {yeastQuestionNo}. Welche Hefe verwendest du?
               </h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -143,11 +165,11 @@ export function RecipeAssistantModal({
             </section>
           )}
 
-          {/* Frage 2: Zeitplan / Gare-Strategie */}
-          {presets.length > 0 && (
+          {/* Frage: Zeitplan / Gare-Strategie */}
+          {presets.length > 0 && scheduleQuestionNo !== null && (
             <section className="space-y-3">
               <h3 className="text-base font-semibold text-[#1F1B16]">
-                {canSwitchYeast ? '2. ' : ''}Wann möchtest du essen / backen?
+                {scheduleQuestionNo}. Wann möchtest du essen / backen?
               </h3>
 
               <div className="space-y-2.5">
@@ -161,7 +183,10 @@ export function RecipeAssistantModal({
                       key={preset.key}
                       type="button"
                       onClick={() =>
-                        setDraft((prev) => ({ ...prev, schedule: preset.key as SchedulePresetKey }))
+                        setDraft((prev) => ({
+                          ...prev,
+                          schedule: preset.key as SchedulePresetKey,
+                        }))
                       }
                       aria-pressed={active}
                       className={`w-full p-4 rounded-2xl border text-left transition-colors cursor-pointer flex items-start justify-between gap-3 ${
@@ -191,9 +216,60 @@ export function RecipeAssistantModal({
             </section>
           )}
 
+          {/* Frage: Arbeitsweise (für alle Rezepte!) */}
+          <section className="space-y-3">
+            <h3 className="text-base font-semibold text-[#1F1B16]">
+              {workflowQuestionNo > 1 ? `${workflowQuestionNo}. ` : ''}Wie möchtest du vorgehen?
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {(
+                [
+                  {
+                    key: 'mise-en-place' as WorkflowMode,
+                    title: 'Erst alles vorbereiten',
+                    subtitle:
+                      'Mise en Place: Zutaten abwiegen & Utensilien griffbereit stellen, bevor Schritt 1 startet.',
+                  },
+                  {
+                    key: 'while-cooking' as WorkflowMode,
+                    title: 'Direkt loskochen',
+                    subtitle:
+                      'Schritt für Schritt: Du bereitest alles immer dann vor, wenn es gebraucht wird.',
+                  },
+                ] as const
+              ).map((opt) => {
+                const active = activeWorkflow === opt.key;
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setDraft((prev) => ({ ...prev, workflow: opt.key }))}
+                    aria-pressed={active}
+                    className={`min-h-[82px] p-4 rounded-2xl border text-left transition-colors cursor-pointer flex items-start justify-between gap-2 ${
+                      active
+                        ? 'bg-[#EBF2ED] border-[#2D5A3D] text-[#1F1B16]'
+                        : 'bg-white border-[#E2DDD3] hover:bg-[#F7F4EF] text-[#1F1B16]'
+                    }`}
+                  >
+                    <div>
+                      <span className="font-semibold text-sm block">{opt.title}</span>
+                      <span className="text-xs text-[#5C554C] block mt-1 leading-relaxed">
+                        {opt.subtitle}
+                      </span>
+                    </div>
+                    {active && <Check className="w-4 h-4 text-[#2D5A3D] shrink-0 mt-0.5" />}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
           {/* Live Summary Preview */}
           <section className="p-4 rounded-2xl bg-white border border-[#E2DDD3] space-y-2">
-            <div className="text-xs font-semibold text-[#5C554C]">Vorschau für {servings} {recipe.servingsLabel}</div>
+            <div className="text-xs font-semibold text-[#5C554C]">
+              Vorschau für {servings} {recipe.servingsLabel}
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-[#1F1B16]">
               <span>
                 {previewYeast ? (
@@ -204,14 +280,22 @@ export function RecipeAssistantModal({
                       {previewYeast.unit}
                     </span>
                   </>
+                ) : activeWorkflow === 'mise-en-place' ? (
+                  'Inkl. Vorbereitungs-Schritt zu Beginn'
                 ) : (
-                  'Keine Hefe im Rezept'
+                  'Direkt mit Schritt 1 starten'
                 )}
               </span>
               <span className="text-xs text-[#5C554C] tabular-nums">
                 {preview.recipe.steps.length} Schritte · {formatTotalDuration(previewTotalSec)}
               </span>
             </div>
+            {preview.workflowChanged && (
+              <p className="text-xs text-[#2D5A3D]">
+                Ein eigener Schritt <strong>„Alles vorbereiten (Mise en Place)“</strong> mit deinen
+                Zutaten und Utensilien wird an den Anfang gesetzt.
+              </p>
+            )}
             {preview.omittedStepIds.length > 0 && (
               <p className="text-xs text-[#2D5A3D]">
                 Nicht benötigte Kühlschrank-/Akklimatisieren-Schritte werden automatisch
@@ -266,9 +350,10 @@ export function RecipeAssistantModal({
                   onApply(draft);
                   onClose();
                 }}
-                className="min-h-[48px] px-6 rounded-xl bg-[#2D5A3D] hover:bg-[#21442D] text-sm font-semibold text-white cursor-pointer whitespace-nowrap"
+                className="min-h-[48px] px-6 rounded-xl bg-[#2D5A3D] hover:bg-[#21442D] text-sm font-semibold text-white cursor-pointer whitespace-nowrap inline-flex items-center gap-2"
               >
-                Anwenden
+                {isStartMode && <Play className="w-4 h-4 fill-current" />}
+                {isStartMode ? 'Kochmodus starten' : 'Anwenden'}
               </button>
             </div>
           </div>

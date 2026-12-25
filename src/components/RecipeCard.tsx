@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { ChefHat, Timer as TimerIcon, ArrowRight, Eye, Heart, Star } from 'lucide-react';
 import { ActiveTimer, Recipe, RecipeStats } from '../types/recipe';
-import { getRecipeCoverImage } from '../data/starterRecipes';
+import { getRecipeCoverImage, isRecipeImageAiGenerated } from '../data/starterRecipes';
 import { formatTotalDuration, getAverageRating, getTotalTimerSeconds } from '../utils/formatters';
 
 interface RecipeCardProps {
@@ -23,6 +23,7 @@ export function RecipeCard({
 }: RecipeCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const coverImage = getRecipeCoverImage(recipe);
+  const isAiImage = isRecipeImageAiGenerated(recipe);
   const totalSec = getTotalTimerSeconds(recipe);
   const hasFinishedTimer = activeTimers.some((t) => t.status === 'finished');
   const ratingInfo = getAverageRating(stats.ratings);
@@ -40,13 +41,20 @@ export function RecipeCard({
       >
         <div className="aspect-[16/9] w-full bg-[#EFEAE1] overflow-hidden relative">
           {coverImage && !imgFailed ? (
-            <img
-              src={coverImage}
-              alt={recipe.title}
-              referrerPolicy="no-referrer"
-              onError={() => setImgFailed(true)}
-              className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-            />
+            <>
+              <img
+                src={coverImage}
+                alt={recipe.title}
+                referrerPolicy="no-referrer"
+                onError={() => setImgFailed(true)}
+                className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+              />
+              {isAiImage && (
+                <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-md bg-black/55 backdrop-blur-[2px] text-[10px] font-medium tracking-wide text-white/95 pointer-events-none">
+                  KI-Bild
+                </span>
+              )}
+            </>
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center gap-2 p-6 text-[#6B6257] bg-gradient-to-br from-[#F1EDE6] to-[#E5DFD5]">
               <ChefHat className="w-10 h-10 opacity-60" />

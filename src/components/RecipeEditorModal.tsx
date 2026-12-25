@@ -88,6 +88,7 @@ export function RecipeEditorModal({
   const [keywordsText, setKeywordsText] = useState('');
   const [equipmentText, setEquipmentText] = useState('');
   const [imageUrl, setImageUrl] = useState('');
+  const [imageIsAiGenerated, setImageIsAiGenerated] = useState(false);
   const [ingredients, setIngredients] = useState<DraftIngredient[]>([]);
   const [steps, setSteps] = useState<DraftStep[]>([]);
   const [openIconPickerIdx, setOpenIconPickerIdx] = useState<number | null>(null);
@@ -107,6 +108,7 @@ export function RecipeEditorModal({
       setKeywordsText((initialRecipe.keywords ?? []).join(', '));
       setEquipmentText((initialRecipe.equipment ?? []).join(', '));
       setImageUrl(initialRecipe.imageUrl || '');
+      setImageIsAiGenerated(Boolean(initialRecipe.imageIsAiGenerated));
       setIngredients(initialRecipe.ingredients.map(toDraftIngredient));
       setSteps(initialRecipe.steps.map(toDraftStep));
     } else {
@@ -118,6 +120,7 @@ export function RecipeEditorModal({
       setKeywordsText('');
       setEquipmentText('');
       setImageUrl('');
+      setImageIsAiGenerated(false);
       setIngredients([{ name: '', amount: '', unit: 'g', note: '', optional: false }]);
       setSteps([
         {
@@ -334,6 +337,11 @@ export function RecipeEditorModal({
     if (imageUrl.trim()) {
       saved.imageUrl = imageUrl.trim();
     }
+    if (imageIsAiGenerated) {
+      saved.imageIsAiGenerated = true;
+    } else if (initialRecipe?.imageIsAiGenerated === true) {
+      saved.imageIsAiGenerated = false;
+    }
     if (initialRecipe?.adaptiveConfig) {
       saved.adaptiveConfig = initialRecipe.adaptiveConfig;
     }
@@ -463,6 +471,15 @@ export function RecipeEditorModal({
                   placeholder="https://... oder /src/assets/..."
                   className="w-full min-h-[48px] px-4 rounded-xl bg-white border border-[#D4CEC3] text-[#1F1B16] text-base"
                 />
+                <span className="mt-2 flex items-center gap-2 text-xs text-[#5C554C] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={imageIsAiGenerated}
+                    onChange={(e) => setImageIsAiGenerated(e.target.checked)}
+                    className="w-4 h-4 accent-[#2D5A3D] rounded cursor-pointer"
+                  />
+                  Dieses Bild wurde mit KI erstellt
+                </span>
               </label>
 
               <label className="block sm:col-span-2">
