@@ -1,11 +1,22 @@
 import { Recipe } from '../types/recipe';
+import ciabattaImg from '../assets/images/ciabatta_broetchen_1797730200509.jpg';
+import pizzaDoughImg from '../assets/images/pizza_teig_1797730202222.jpg';
+import pizzaSauceImg from '../assets/images/pizzaso_e_tomatensauce_1797734424430.jpg';
+import butterCookiesImg from '../assets/images/butterplaetzchen_verzierung_1797770288197.jpg';
 
-const PIZZA_SAUCE_IMAGE = '/src/assets/images/pizzaso_e_tomatensauce_1797734424430.jpg';
-const BUTTER_COOKIES_IMAGE = '/src/assets/images/butterplaetzchen_verzierung_1797770288197.jpg';
+const PIZZA_SAUCE_IMAGE = pizzaSauceImg;
+const BUTTER_COOKIES_IMAGE = butterCookiesImg;
+
+const LEGACY_ASSET_MAP: Record<string, string> = {
+  '/src/assets/images/ciabatta_broetchen_1797730200509.jpg': ciabattaImg,
+  '/src/assets/images/pizza_teig_1797730202222.jpg': pizzaDoughImg,
+  '/src/assets/images/pizzaso_e_tomatensauce_1797734424430.jpg': pizzaSauceImg,
+  '/src/assets/images/butterplaetzchen_verzierung_1797770288197.jpg': butterCookiesImg,
+};
 
 export const DEFAULT_RECIPE_COVERS: Record<string, string> = {
-  'ciabatta-broetchen-backstahl': '/src/assets/images/ciabatta_broetchen_1797730200509.jpg',
-  'pizza-grundteig-backstein': '/src/assets/images/pizza_teig_1797730202222.jpg',
+  'ciabatta-broetchen-backstahl': ciabattaImg,
+  'pizza-grundteig-backstein': pizzaDoughImg,
   'klassische-pizzasosse': PIZZA_SAUCE_IMAGE,
   'pizzasosse': PIZZA_SAUCE_IMAGE,
   'pizzasoße': PIZZA_SAUCE_IMAGE,
@@ -404,7 +415,8 @@ export const STARTER_RECIPES: Recipe[] = [
 
 export function getRecipeCoverImage(recipe: Recipe): string | undefined {
   if (recipe.imageUrl?.trim()) {
-    return recipe.imageUrl.trim();
+    const trimmed = recipe.imageUrl.trim();
+    return LEGACY_ASSET_MAP[trimmed] ?? trimmed;
   }
   if (DEFAULT_RECIPE_COVERS[recipe.id]) {
     return DEFAULT_RECIPE_COVERS[recipe.id];
